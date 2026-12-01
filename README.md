@@ -36,13 +36,155 @@ Compare the output of your CUDA Sobel filter with a CPU-based Sobel filter imple
 Discuss the differences in execution time and output quality.
 
 ## PROGRAM:
-TYPE YOUR CODE HERE
+```
+
+%%writefile sobelEdgeDetectionFilter.cu
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <cuda_runtime.h>
+#include <opencv2/opencv.hpp>
+
+using namespace cv;
+
+__global__ void sobelFilter(unsigned char *srcImage,
+                            unsigned char *dstImage,
+                            unsigned int width,
+                            unsigned int height) {
+
+    int x = blockIdx.x * blockDim.x + threadIdx.x;
+    int y = blockIdx.y * blockDim.y + threadIdx.y;
+
+    float Kx[3][3] = {
+        {-1, 0, 1},
+        {-2, 0, 2},
+        {-1, 0, 1}
+    };
+
+    float Ky[3][3] = {
+        {-1, -2, -1},
+        {0, 0, 0},
+        {1, 2, 1}
+    };
+
+    if (x >= 1 && x < width - 1 &&
+        y >= 1 && y < height - 1) {
+
+        float Gx = 0;
+        float Gy = 0;
+
+        for (int ky = -1; ky <= 1; ky++) {
+            for (int kx = -1; kx <= 1; kx++) {
+
+                float pixel =
+                    srcImage[(y + ky) * width + (x + kx)];
+
+                Gx += pixel * Kx[ky + 1][kx + 1];
+                Gy += pixel * Ky[ky + 1][kx + 1];
+            }
+        }
+
+        float magnitude = sqrtf(Gx * Gx + Gy * Gy);
+
+        if (magnitude > 255)
+            magnitude = 255;
+
+        dstImage[y * width + x] = (unsigned char)magnitude;
+    }
+}
+
+void checkCudaErrors(cudaError_t r) {
+    if (r != cudaSuccess) {
+        fprintf(stderr, "CUDA Error: %s\n",
+                cudaGetErrorString(r));
+        exit(EXIT_FAILURE);
+    }
+}
+
+int main() {
+
+    Mat image = imread("/content/images.png", IMREAD_COLOR);
+
+    if (image.empty()) {
+        printf("Error: Image not found.\n");
+        return -1;
+    }
+
+    Mat grayImage;
+    cvtColor(image, grayImage, COLOR_BGR2GRAY);
+
+    int width = grayImage.cols;
+    int height = grayImage.rows;
+
+    size_t imageSize = width * height * sizeof(unsigned char);
+
+    unsigned char *h_outputImage =
+        (unsigned char *)malloc(imageSize);
+
+    if (h_outputImage == nullptr) {
+        fprintf(stderr, "Failed to allocate host memory\n");
+        return -1;
+    }
+
+    unsigned char *d_inputImage, *d_outputImage;
+
+    checkCudaErrors(cudaMalloc((void**)&d_inputImage, imageSize));
+    checkCudaErrors(cudaMalloc((void**)&d_outputImage, imageSize));
+
+    checkCudaErrors(cudaMemcpy(
+        d_inputImage, grayImage.data,
+        imageSize, cudaMemcpyHostToDevice));
+
+    cudaEvent_t start, stop;
+    cudaEventCreate(&start);
+    cudaEventCreate(&stop);
+
+    dim3 blockSize(16, 16);
+    dim3 gridSize((width + 15) / 16, (height + 15) / 16);
+
+    cudaEventRecord(start);
+
+    sobelFilter<<<gridSize, blockSize>>>(
+        d_inputImage, d_outputImage, width, height);
+
+    checkCudaErrors(cudaGetLastError());
+
+    cudaEventRecord(stop);
+    cudaEventSynchronize(stop);
+
+    float milliseconds = 0;
+    cudaEventElapsedTime(&milliseconds, start, stop);
+
+    checkCudaErrors(cudaMemcpy(
+        h_outputImage, d_outputImage,
+        imageSize, cudaMemcpyDeviceToHost));
+
+    Mat outputImage(height, width, CV_8UC1, h_outputImage);
+    imwrite("output_sobel.jpeg", outputImage);
+
+    free(h_outputImage);
+    cudaFree(d_inputImage);
+    cudaFree(d_outputImage);
+
+    cudaEventDestroy(start);
+    cudaEventDestroy(stop);
+
+    printf("Total time taken: %f milliseconds\n", milliseconds);
+
+    return 0;
+}
+
+```
 
 ## OUTPUT:
-SHOW YOUR OUTPUT HERE
+
+<img width="1181" height="462" alt="Screenshot 2026-12-01 105939" src="https://github.com/user-attachments/assets/056db2c9-b558-4e86-9b07-7186f0a03ad2" />
+
+
+
 
 ## RESULT:
-Thus the program has been executed by using CUDA to ________________.
+Thus the program has been executed by using CUDA to __0.139776 milliseconds______________.
 
 Questions:
 
