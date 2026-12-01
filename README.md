@@ -188,15 +188,22 @@ Thus the program has been executed by using CUDA to __0.139776 milliseconds_____
 
 Questions:
 
+Questions:
 What challenges did you face while implementing the Sobel filter for color images?
+Inserting images into Drive and find lines of bugs in CUDA program.
 How did changing the block size influence the performance of your CUDA implementation?
-What were the differences in output between the CUDA and CPU implementations? Discuss any discrepancies.
-Suggest potential optimizations for improving the performance of the Sobel filter.
+Answer: Block size determines how many threads execute within each CUDA block.
 
+
+3.What were the differences in output between the CUDA and CPU implementations? Discuss any discrepancies.
+Answer: Minor differences may occur due to floating-point calculations and rounding. Boundary pixels may differ depending on how they are initialized or processed.
+
+4.Suggest potential optimizations for improving the performance of the Sobel filter.
+Answer:
+
+1. Reduce Memory Transfers: Minimize unnecessary data transfers between CPU and GPU.
+2. Avoid Repeated Calculations: Optimize mathematical operations inside the CUDA kernel.
 Deliverables:
 
-Modified CUDA code with comments explaining your changes.
-A report summarizing your findings, including graphs of execution times and a comparison of outputs.
-Answers to the questions posed in the experiment.
-Tools Required:
+Modified CUDA code with comments explaining your changes. A report summarizing your findings, including graphs of execution times and a comparison of outputs. Answers to the questions posed in the experiment. Tools Required: Google collab
 
